@@ -102,6 +102,10 @@ python scripts/analyze_a1_consistency.py           # -> a1_twopop_{per_rep,summa
 Masking is `add_missing.awk` (every genotype set to `./.` with a per-site probability drawn from U(0.2, 0.6), seed 1000 +
 replicate number).
 
+`run_a1_twopop.sh` runs piawka from a temporary copy with `CONVFMT="%.15g"` so values are printed with 15 significant digits
+(stock piawka prints 6; computation unchanged), which Supplementary Table 2 reports. `PIAWKA_ONLY=1 bash scripts/run_a1_twopop.sh`
+reruns only piawka on existing replicates (pixy outputs kept).
+
 ### Gene-wise North/South Fst (Figure 3, S3, Supplementary Tables 3–5)
 
 Compares piawka and pixy per-gene Hudson's Fst **percentile ranks** between northern (117) and southern (7) individuals of
@@ -123,7 +127,7 @@ homolog carries GO:2000028 ("regulation of photoperiodism, flowering").
    `python scripts/analyze_a3_jackknife.py` → `northsouth_jackknife_ci_*_genes.tsv`.
 6. `Rscript scripts/plot_northsouth_fst_ranks_jackknife.R` → `figures/main/f3.png`, `figures/supp/S3_flowering_time_fst.png`.
 7. Supplementary Table 5: `bash scripts/download_lyrata_annotation.sh` (reference + Helixer GFF),
-   `bash scripts/run_a3_skew_sites.sh`, `python scripts/analyze_a3_skew_sites.py`.
+   `bash scripts/run_a3_skew_sites.sh`, `python scripts/analyze_a3_skew_sites.py` (REF and ALT alleles seen in North/South are underlined in the xlsx).
 8. `python scripts/collect_fst_tables.py` → `results/tables/piawka_supplementary_data.xlsx` (Supplementary Tables 1–5 and a
    column legend; needs openpyxl).
 

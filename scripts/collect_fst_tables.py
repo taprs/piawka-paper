@@ -4,7 +4,7 @@
                                                       simulated missing data (scripts/analyze_a1_consistency.py)
   3, 4 North/South gene-wise Fst rank tables (GWAS SNP genes, GO2000028 genes; scripts/analyze_northsouth_fst_ranks.py, annotated with
        leave-one-South-out jackknife 95% CIs, percentile of the piawka-pixy delta and per-gene site counts by scripts/analyze_a3_jackknife.py)
-  5 piawka-only sites in the genes where piawka and pixy percentiles differ (scripts/analyze_a3_skew_sites.py); observed ALT allele(s) underlined.
+  5 piawka-only sites in the genes where piawka and pixy percentiles differ (scripts/analyze_a3_skew_sites.py); REF and ALT alleles observed in North/South underlined.
 
 Usage:
   conda run -n piawka-paper python scripts/collect_fst_tables.py [output.xlsx]
@@ -38,8 +38,9 @@ LEGEND = [
 ]
 
 # Supp Table 5: sites piawka uses but pixy cannot, in the genes with non-overlapping jackknife CIs
-# (scripts/analyze_a3_skew_sites.py). The ALT allele(s) observed in North/South are underlined in the alt column
-# (explained in the caption, not the legend sheet); the helper column alt_observed is not written to the sheet.
+# (scripts/analyze_a3_skew_sites.py). The REF allele and the ALT allele(s) that were observed in North/South are underlined in
+# the ref and alt columns (explained in the caption, not the legend sheet); the helper columns alt_observed and ref_observed
+# are not written to the sheet.
 SKEW_SHEET = ("Supp Table 5 - skew sites", TABLES / "northsouth_skew_sites_piawka_only.tsv")
 
 # Supp Table 2: every value compared in the consistency check (one row per replicate x missing x variant x stat x population)
@@ -75,8 +76,9 @@ LEGEND += [
 DEFAULT_OUTPUT = TABLES / "piawka_supplementary_data.xlsx"
 
 
-# decimals per numeric column of Supp Table 2: fixed-point, no scientific notation (site counts are integers)
-CONSISTENCY_DECIMALS = {"piawka": 6, "pixy": 6, "abs_diff": 10, "rel_diff_pct": 8}
+# decimals per numeric column of Supp Table 2: fixed-point, no scientific notation (site counts are integers).
+# piawka values come from a run with CONVFMT=%.15g (scripts/run_a1_twopop.sh); pixy prints 14-16 decimals.
+CONSISTENCY_DECIMALS = {"piawka": 15, "pixy": 15, "abs_diff": 15, "rel_diff_pct": 15}
 
 
 def _txt(v, decimals):
@@ -112,8 +114,9 @@ def main():
     with tsv_path.open(newline="") as fh:
         rows = list(csv.reader(fh, delimiter="\t"))
     header, body = rows[0], rows[1:]
-    i_alt, i_obs = header.index("alt"), header.index("alt_observed")
-    ws.append(header[:i_obs] + header[i_obs + 1:])
+    i_ref, i_alt, i_obs, i_robs = (header.index(c) for c in ("ref", "alt", "alt_observed", "ref_observed"))
+    keep = [k for k in range(len(header)) if k not in (i_obs, i_robs)]
+    ws.append([header[k] for k in keep])
     for row in body:
         observed = set(row[i_obs].split(","))
         parts = []
@@ -123,7 +126,9 @@ def main():
             parts.append(TextBlock(InlineFont(u="single"), allele) if allele in observed else allele)
         values = list(row)  # everything as text, so signs and trailing zeros survive
         values[i_alt] = CellRichText(*parts)
-        ws.append(values[:i_obs] + values[i_obs + 1:])
+        if row[i_robs] == "yes":
+            values[i_ref] = CellRichText(TextBlock(InlineFont(u="single"), row[i_ref]))
+        ws.append([values[k] for k in keep])
     for col_cells in ws.columns:
         width = max(len(str(c.value)) for c in col_cells if c.value is not None)
         ws.column_dimensions[col_cells[0].column_letter].width = min(width + 2, 40)

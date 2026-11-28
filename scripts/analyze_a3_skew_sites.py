@@ -7,7 +7,8 @@
     results/tables/northsouth_skew_sites_piawka_only.tsv  one row per site piawka uses but pixy cannot (REF/ALT not a single A/C/G/T:
                                                           multi-ALT, indel/MNP, spanning deletion '*'), sorted by chromosome and
                                                           position, all analysed genes; alt_observed = the ALT allele(s) seen in
-                                                          North/South (used to underline them in the xlsx)
+                                                          North/South, ref_observed = yes/no, REF seen in North/South (both used to
+                                                          underline alleles in the xlsx)
     results/tables/northsouth_skew_gene_summary.tsv       per gene: Fst, Fst restricted to pixy-usable sites, pixy Fst, csq split
 
 fst_effect = gene Fst - gene Fst without that site (leave-one-out; positive = the site raises Fst). The pixy-usable subset (single A/C/G/T REF and ALT) reproduces pixy's Fst and no_snps
@@ -41,10 +42,13 @@ def observed_alts(inf):
     ac = [[int(x) for x in inf.get(k, "").split(",") if x] for k in ("AC_North", "AC_South")]
     return [a for i, a in enumerate(inf["_alts"]) if VALID.match(a) and any(len(c) > i and c[i] > 0 for c in ac)]
 
+def ref_observed(ref, inf):
+    """True if REF is single-character and seen (AN - sum(AC) > 0) in North or South."""
+    return bool(VALID.match(ref)) and int(inf.get("AN", 0)) - sum(int(x) for x in inf.get("AC", "0").split(",")) > 0
+
 def polymorphic(ref, inf):
     """True if the record has >= 2 piawka-usable alleles observed (REF counts when single-character and seen)."""
-    ref_seen = VALID.match(ref) and int(inf.get("AN", 0)) - sum(int(x) for x in inf.get("AC", "0").split(",")) > 0
-    return len(observed_alts(inf)) + bool(ref_seen) >= 2
+    return len(observed_alts(inf)) + ref_observed(ref, inf) >= 2
 
 def observed_csq(inf):
     """csq category(ies) for the ALT allele(s) with AC>0 in North or South; see module docstring."""
@@ -92,13 +96,14 @@ for g, rs in sites.items():
         if not r["pixy"]: mass[re.sub(r" \([^)]*\)", "", r["csq"])] += r["num"]  # category only, amino acid change dropped
     for r in (r for r in rs if not r["pixy"]):
         site_rows.append([g, genes[g]["common_name"], r["chrom"], r["pos"], r["ref"], r["alt"],
-                          "%.5f" % r["num"], "%.5f" % r["den"], "%+.5f" % r["eff"], r["csq"], ",".join(observed_alts(r["inf"]))])
+                          "%.5f" % r["num"], "%.5f" % r["den"], "%+.5f" % r["eff"], r["csq"], ",".join(observed_alts(r["inf"])),
+                          "yes" if ref_observed(r["ref"], r["inf"]) else "no"])
     summ_rows.append([g, genes[g]["common_name"], len(rs), len(pu), "%.4f" % F, "%.4f" % Fp, genes[g]["pixy_fst"],
                       "; ".join("%s=%.2f" % kv for kv in mass.most_common())])
 site_rows.sort(key=lambda r: (chrom_key(r[2]), r[3]))
 with open(TB / "northsouth_skew_sites_piawka_only.tsv", "w") as f:
     f.write("\t".join(["gene_lyrata", "common_name", "chrom", "pos", "ref", "alt",
-                       "hudson_num", "hudson_den", "fst_effect", "csq", "alt_observed"]) + "\n")
+                       "hudson_num", "hudson_den", "fst_effect", "csq", "alt_observed", "ref_observed"]) + "\n")
     f.writelines("\t".join(map(str, r)) + "\n" for r in site_rows)
 with open(TB / "northsouth_skew_gene_summary.tsv", "w") as f:
     f.write("\t".join(["gene_lyrata", "common_name", "piawka_sites", "pixy_usable_sites", "piawka_fst", "piawka_fst_pixy_usable_sites",
